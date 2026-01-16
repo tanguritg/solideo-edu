@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="실시간 시스템 리소스 모니터링 대시보드 - CPU, GPU, 메모리, 디스크, 네트워크 추적">
+    <title>시스템 리소스 모니터 | System Resource Monitor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 헤더 -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <span class="logo-icon">🖥️</span>
+                    <h1>System Resource Monitor</h1>
+                </div>
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span class="status-text">연결 중...</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="current-time" id="currentTime"></div>
+                <button class="btn btn-primary" id="generatePdfBtn">
+                    <span class="btn-icon">📊</span>
+                    PDF 보고서 생성
+                </button>
+            </div>
+        </header>
+
+        <!-- PDF 생성 진행 모달 -->
+        <div class="modal" id="pdfModal">
+            <div class="modal-content">
+                <h2>📊 PDF 보고서 생성</h2>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-text" id="progressText">0%</div>
+                </div>
+                <p class="status-message" id="statusMessage">준비 중...</p>
+                <div class="modal-actions" id="modalActions" style="display:none;">
+                    <a href="#" class="btn btn-success" id="downloadPdfBtn">
+                        <span class="btn-icon">⬇️</span>
+                        다운로드
+                    </a>
+                    <button class="btn btn-secondary" id="closeModalBtn">닫기</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 메인 그리드 -->
+        <main class="main-grid">
+            <!-- CPU 카드 -->
+            <div class="card cpu-card" id="cpuCard">
+                <div class="card-header">
+                    <span class="card-icon">⚡</span>
+                    <h2>CPU</h2>
+                </div>
+                <div class="card-body">
+                    <div class="primary-stat">
+                        <span class="stat-value" id="cpuPercent">0</span>
+                        <span class="stat-unit">%</span>
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <span class="stat-label">코어</span>
+                            <span class="stat-data" id="cpuCores">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">주파수</span>
+                            <span class="stat-data" id="cpuFreq">- MHz</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">온도</span>
+                            <span class="stat-data" id="cpuTemp">N/A</span>
+                        </div>
+                    </div>
+                    <div class="mini-chart">
+                        <canvas id="cpuMiniChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GPU 카드 -->
+            <div class="card gpu-card" id="gpuCard">
+                <div class="card-header">
+                    <span class="card-icon">🎮</span>
+                    <h2>GPU</h2>
+                </div>
+                <div class="card-body">
+                    <div class="primary-stat">
+                        <span class="stat-value" id="gpuPercent">N/A</span>
+                        <span class="stat-unit" id="gpuUnit"></span>
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <span class="stat-label">이름</span>
+                            <span class="stat-data" id="gpuName">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">메모리</span>
+                            <span class="stat-data" id="gpuMemory">- GB</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">온도</span>
+                            <span class="stat-data" id="gpuTemp">N/A</span>
+                        </div>
+                    </div>
+                    <div class="mini-chart">
+                        <canvas id="gpuMiniChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 메모리 카드 -->
+            <div class="card memory-card" id="memoryCard">
+                <div class="card-header">
+                    <span class="card-icon">💾</span>
+                    <h2>메모리</h2>
+                </div>
+                <div class="card-body">
+                    <div class="primary-stat">
+                        <span class="stat-value" id="memoryPercent">0</span>
+                        <span class="stat-unit">%</span>
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <span class="stat-label">사용</span>
+                            <span class="stat-data" id="memoryUsed">- GB</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">전체</span>
+                            <span class="stat-data" id="memoryTotal">- GB</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">여유</span>
+                            <span class="stat-data" id="memoryFree">- GB</span>
+                        </div>
+                    </div>
+                    <div class="mini-chart">
+                        <canvas id="memoryMiniChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 디스크 카드 -->
+            <div class="card disk-card" id="diskCard">
+                <div class="card-header">
+                    <span class="card-icon">💿</span>
+                    <h2>디스크</h2>
+                </div>
+                <div class="card-body">
+                    <div class="disk-partitions" id="diskPartitions">
+                        <!-- 파티션 정보가 동적으로 추가됨 -->
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <span class="stat-label">읽기</span>
+                            <span class="stat-data" id="diskRead">- MB/s</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">쓰기</span>
+                            <span class="stat-data" id="diskWrite">- MB/s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 네트워크 카드 -->
+            <div class="card network-card" id="networkCard">
+                <div class="card-header">
+                    <span class="card-icon">🌐</span>
+                    <h2>네트워크</h2>
+                </div>
+                <div class="card-body">
+                    <div class="network-stats">
+                        <div class="network-stat download">
+                            <span class="arrow">⬇️</span>
+                            <span class="speed" id="downloadSpeed">0</span>
+                            <span class="speed-unit">KB/s</span>
+                        </div>
+                        <div class="network-stat upload">
+                            <span class="arrow">⬆️</span>
+                            <span class="speed" id="uploadSpeed">0</span>
+                            <span class="speed-unit">KB/s</span>
+                        </div>
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <span class="stat-label">연결</span>
+                            <span class="stat-data" id="netConnections">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">총 수신</span>
+                            <span class="stat-data" id="totalRecv">- GB</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">총 송신</span>
+                            <span class="stat-data" id="totalSent">- GB</span>
+                        </div>
+                    </div>
+                    <div class="mini-chart">
+                        <canvas id="networkMiniChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 온도 카드 -->
+            <div class="card temp-card" id="tempCard">
+                <div class="card-header">
+                    <span class="card-icon">🌡️</span>
+                    <h2>온도</h2>
+                </div>
+                <div class="card-body">
+                    <div class="temp-gauges">
+                        <div class="temp-gauge cpu-temp-gauge">
+                            <div class="gauge-label">CPU</div>
+                            <div class="gauge-value" id="cpuTempGauge">N/A</div>
+                            <div class="gauge-bar">
+                                <div class="gauge-fill" id="cpuTempFill"></div>
+                            </div>
+                        </div>
+                        <div class="temp-gauge gpu-temp-gauge">
+                            <div class="gauge-label">GPU</div>
+                            <div class="gauge-value" id="gpuTempGauge">N/A</div>
+                            <div class="gauge-bar">
+                                <div class="gauge-fill" id="gpuTempFill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 대형 차트 섹션 -->
+        <section class="charts-section">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h3>📈 CPU 사용률 (실시간)</h3>
+                </div>
+                <div class="chart-body">
+                    <canvas id="cpuChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h3>📶 네트워크 트래픽 (실시간)</h3>
+                </div>
+                <div class="chart-body">
+                    <canvas id="networkChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 푸터 -->
+        <footer class="footer">
+            <p>System Resource Monitor v1.0 | 데이터 갱신 주기: 1초</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
