@@ -3,6 +3,7 @@
 """
 import time
 import threading
+import logging
 from collections import deque
 from datetime import datetime
 
@@ -11,6 +12,8 @@ from .gpu_monitor import GPUMonitor
 from .memory_monitor import MemoryMonitor
 from .disk_monitor import DiskMonitor
 from .network_monitor import NetworkMonitor
+
+logger = logging.getLogger(__name__)
 
 class SystemCollector:
     """시스템 리소스 통합 수집 클래스"""
@@ -80,16 +83,20 @@ class SystemCollector:
         while self.collecting:
             try:
                 data = self.collect_once()
-                
+
                 with self.lock:
                     self.history.append(data)
-                
+
                 if callback:
                     callback(data)
-                
+
+            except KeyboardInterrupt:
+                logger.info("데이터 수집 중단 (Ctrl+C)")
+                break
             except Exception as e:
-                print(f"데이터 수집 오류: {e}")
-            
+                logger.exception(f"데이터 수집 오류: {e}")
+                # 오류 발생 시에도 계속 수집 시도
+
             time.sleep(interval)
     
     def get_history(self, duration=None) -> list:

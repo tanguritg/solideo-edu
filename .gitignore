@@ -2,14 +2,42 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+*.egg-info/
+dist/
+build/
 
 # Virtual Environment
 venv/
 env/
+ENV/
+.venv
+
+# Environment variables
 .env
+.env.local
+.env.*.local
 
 # Project specific
 output/
 *.pdf
+
+# IDE
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+app.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/

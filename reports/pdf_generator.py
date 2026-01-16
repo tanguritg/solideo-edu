@@ -24,15 +24,63 @@ class PDFReportGenerator:
         self.styles = self._create_styles()
     
     def _register_fonts(self):
-        """한글 폰트 등록"""
+        """한글 폰트 등록 (플랫폼별 처리)"""
+        import platform
+        import logging
+
+        logger = logging.getLogger(__name__)
+        system = platform.system()
+
         try:
-            # Windows 맑은 고딕 폰트
-            font_path = "C:/Windows/Fonts/malgun.ttf"
-            if os.path.exists(font_path):
-                pdfmetrics.registerFont(TTFont('MalgunGothic', font_path))
-                pdfmetrics.registerFont(TTFont('MalgunGothicBold', "C:/Windows/Fonts/malgunbd.ttf"))
+            if system == 'Windows':
+                # Windows 맑은 고딕 폰트
+                font_path = "C:/Windows/Fonts/malgun.ttf"
+                bold_font_path = "C:/Windows/Fonts/malgunbd.ttf"
+
+                if os.path.exists(font_path):
+                    pdfmetrics.registerFont(TTFont('MalgunGothic', font_path))
+                    if os.path.exists(bold_font_path):
+                        pdfmetrics.registerFont(TTFont('MalgunGothicBold', bold_font_path))
+                    logger.info("Windows 한글 폰트 등록 성공")
+                else:
+                    logger.warning("맑은 고딕 폰트를 찾을 수 없습니다")
+
+            elif system == 'Darwin':  # macOS
+                # macOS AppleGothic 또는 NanumGothic
+                font_paths = [
+                    '/Library/Fonts/AppleGothic.ttf',
+                    '/System/Library/Fonts/AppleSDGothicNeo.ttc',
+                    '/Library/Fonts/NanumGothic.ttf'
+                ]
+
+                for font_path in font_paths:
+                    if os.path.exists(font_path):
+                        pdfmetrics.registerFont(TTFont('MalgunGothic', font_path))
+                        pdfmetrics.registerFont(TTFont('MalgunGothicBold', font_path))
+                        logger.info(f"macOS 한글 폰트 등록 성공: {font_path}")
+                        break
+                else:
+                    logger.warning("macOS 한글 폰트를 찾을 수 없습니다")
+
+            elif system == 'Linux':
+                # Linux Nanum 폰트
+                font_paths = [
+                    '/usr/share/fonts/truetype/nanum/NanumGothic.ttf',
+                    '/usr/share/fonts/truetype/nanum/NanumBarunGothic.ttf',
+                    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
+                ]
+
+                for font_path in font_paths:
+                    if os.path.exists(font_path):
+                        pdfmetrics.registerFont(TTFont('MalgunGothic', font_path))
+                        pdfmetrics.registerFont(TTFont('MalgunGothicBold', font_path))
+                        logger.info(f"Linux 한글 폰트 등록 성공: {font_path}")
+                        break
+                else:
+                    logger.warning("Linux 한글 폰트를 찾을 수 없습니다. 기본 폰트를 사용합니다.")
+
         except Exception as e:
-            print(f"폰트 등록 실패: {e}")
+            logger.warning(f"폰트 등록 실패 (기본 폰트 사용): {e}")
     
     def _create_styles(self) -> dict:
         """스타일 생성"""
